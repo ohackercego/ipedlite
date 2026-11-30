@@ -1314,6 +1314,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         DefaultSingleCDockable dockable = new DefaultSingleCDockable(id, title);
         dockable.setLayout(new BorderLayout());
         dockable.add(component, BorderLayout.CENTER);
+        // A11Y: o titulo do dock (Texto, Tabela, Galeria, Metadados…) precisa
+        // chegar ao leitor de tela — o componente interno herda o contexto do
+        // dock; nomear o componente garante o anuncio ao focar cada aba.
+        iped.app.ui.A11y.name(component, title);
+        iped.app.ui.A11y.desc(component, title);
         return dockable;
     }
 
