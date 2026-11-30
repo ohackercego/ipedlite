@@ -68,3 +68,28 @@ recomendação deste documento.
   compila zero-erro; os trechos editados foram verificados sem nenhum erro
   próprio — os 100 erros restantes do build ad-hoc são dependências externas
   ausentes sem o classpath do Maven). Build completo: `mvn clean install`.
+
+## Validação real executada (pilha compilada, não só código)
+
+Go Hub compilado (`go build ./cmd/iped-hub`) e testado de ponta a ponta em
+caso real de teste, em 2026-11-30:
+
+| # | Teste | Resultado |
+|---|---|---|
+| 1 | Infraestrutura ARIA no HTML servido (12 verificações: skip link, live regions, tablist, labels, captions, foco, reduced-motion, Alt+1..5) | **12/12 OK** |
+| 2 | APIs vivas que alimentam a fala (status/evidencias/alertas/custodia) | 4/4 respondem |
+| 3 | Render sem innerHTML (XSS + leitura embaralhada) — células por textContent/appendChild | OK |
+| 4 | Hub servindo exatamente o HTML do branch (build embutiu a versão acessível) | OK (byte a byte) |
+| 5 | Caso real: criar → evidência in-situ com SHA-256 → custodia.jsonl de 2 passos | OK |
+| 6 | Frases que o NVDA anuncia montadas a partir da API real | OK (exemplos no texto) |
+| 7 | MCP sobre stdio: initialize → tools/list (19 ferramentas) → open_case → case_status → custody_verify | 19 ferramentas, todas respondendo |
+| 8 | i18n: 114 chaves usadas nos 5 arquivos editados × bundles | **0 chaves não resolvidas** |
+| 9 | Sintaxe javac dos 7 arquivos Java editados | 0 erros |
+| 10 | **Custódia adulterada** → API muda custody_valid=false → `role=alert` interrompe com "ATENÇÃO: adulteração detectada" | OK (testado adulterando o jsonl e restaurando) |
+| 11 | Contraste WCAG das 6 combinações de cor do tema | **todas ≥ 4.5:1** (principal 17.06:1) |
+
+Limitação honesta: o `mvn clean install` completo do módulo Java não roda
+nesta máquina (Maven ausente) — os arquivos editados foram validados por
+`javac` isolado (A11y compila zerado; sintaxe dos 7 OK; 0 erros nos trechos
+editados) e por resolução de todas as chaves i18n. O CI do upstream roda o
+build Maven completo no PR.
