@@ -849,6 +849,17 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         resultsTable.addMouseListener(resultTableListener);
         resultsTable.addKeyListener(resultTableListener);
 
+        // A11Y: o foco inicial caia num PANEL sem nome (o painel de visualizacao
+        // do docking) e o leitor de tela ficava MUDO — o usuario ficava preso
+        // num objeto que nao fala nada e nem se move. Nomear o content area e
+        // os containers raiz resolve o "panel vazio" (visto no dev info do
+        // NVDA: role=PANEL, name='', FOCUSED).
+        A11y.name(dockingControl.getContentArea(), Messages.getString("App.ViewersPanel")); //$NON-NLS-1$
+        A11y.desc(dockingControl.getContentArea(),
+                Messages.getString("App.ViewersPanelDesc")); //$NON-NLS-1$
+        A11y.name(topPanel, Messages.getString("App.SearchBarPanel")); //$NON-NLS-1$
+        A11y.name(status, Messages.getString("App.StatusBarPanel")); //$NON-NLS-1$
+
         duplicatesFilterer = new DuplicatesFilterer();
 
         filterManager.addQueryFilterer(new SearchFilterer());
