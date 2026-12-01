@@ -730,6 +730,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         tree = new JTree(new Object[0]);
         tree.setRootVisible(true);
         tree.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // A11Y: a árvore de evidências sem nome é invisível para o leitor de
+        // tela (o NVDA só anuncia "árvore" genérica ou nada)
+        tree.getAccessibleContext().setAccessibleName(
+                Messages.getString("App.EvidenceTree")); //$NON-NLS-1$
         treeListener = new TreeListener();
         tree.addTreeSelectionListener(treeListener);
         tree.addTreeExpansionListener(treeListener);
@@ -795,6 +799,13 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         });
 
         dockingControl.putProperty(StackDockStation.TAB_PLACEMENT, TabPlacement.TOP_OF_DOCKABLE);
+        // A11Y: o ContentArea do docking é um PANEL sem AccessibleName que
+        // atrapalha a travessia por TAB (o foco cai nele ao abrir e o leitor
+        // de tela não anuncia nada). Ele não precisa de foco: quem recebe é
+        // o conteúdo dos docks (tabela, árvore, galeria).
+        dockingControl.getContentArea().setFocusable(false);
+        dockingControl.getContentArea().getAccessibleContext().setAccessibleName(
+                Messages.getString("App.ContentArea")); //$NON-NLS-1$
         this.getContentPane().add(dockingControl.getContentArea(), BorderLayout.CENTER);
         defaultColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND);
         defaultFocusedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_FOCUSED);
@@ -1601,6 +1612,20 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     @Override
     public void windowOpened(WindowEvent e) {
+        // A11Y (NVDA): ao abrir, o Swing deixa o foco no ContentArea do
+        // docking-frames — um PANEL sem nome (medido no devInfo do NVDA:
+        // role PANEL, name vazio, FOCUSED). O leitor de tela anuncia nada e
+        // o TAB fica preso nesse contêiner. Colocar o foco no primeiro
+        // controle real da barra de busca resolve a navegação inicial.
+        java.awt.EventQueue.invokeLater(() -> {
+            try {
+                if (queryComboBox != null && queryComboBox.isDisplayable()) {
+                    queryComboBox.requestFocusInWindow();
+                }
+            } catch (Exception ex) {
+                // nunca quebrar a UI por causa da fala/foco
+            }
+        });
     }
 
     public IMultiSearchResult getResults() {
