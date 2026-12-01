@@ -57,6 +57,7 @@ import javax.swing.Icon;
 import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.ComboBoxEditor;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -531,6 +532,23 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.setEditable(true);
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
+        // A11Y: o editor interno (JTextField) do combo editável nasce SEM
+        // AccessibleName — o leitor de tela anuncia campo vazio genérico.
+        // O Metal cria/troca o editor quando o L&F instala o UI, então o
+        // nome é (re)aplicado SEMPRE que o editor mudar (à prova de ordem).
+        queryComboBox.addPropertyChangeListener("editor", evt -> {
+            Object novo = evt.getNewValue();
+            if (novo instanceof ComboBoxEditor) {
+                java.awt.Component ec = ((ComboBoxEditor) novo).getEditorComponent();
+                if (ec != null) {
+                    ec.getAccessibleContext().setAccessibleName(
+                            Messages.getString("App.Search")); //$NON-NLS-1$
+                }
+            }
+        });
+        queryComboBox.getEditor().getEditorComponent()
+                .getAccessibleContext().setAccessibleName(
+                        Messages.getString("App.Search")); //$NON-NLS-1$
         // A11Y: campo de busca principal precisa de nome falavel (o
         // tooltip NAO e' lido por todos os leitores; o accessible name e')
         A11y.name(queryComboBox, Messages.getString("App.SearchLabel")); //$NON-NLS-1$
@@ -1620,6 +1638,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         java.awt.EventQueue.invokeLater(() -> {
             try {
                 if (queryComboBox != null && queryComboBox.isDisplayable()) {
+                    // nomear o editor DEPOIS do Metal criar o JTextField real
+                    java.awt.Component ed = queryComboBox.getEditor().getEditorComponent();
+                    ed.getAccessibleContext().setAccessibleName(
+                            Messages.getString("App.Search")); //$NON-NLS-1$
                     queryComboBox.requestFocusInWindow();
                 }
             } catch (Exception ex) {
