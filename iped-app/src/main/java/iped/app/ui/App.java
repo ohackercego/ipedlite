@@ -543,12 +543,19 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                 if (ec != null) {
                     ec.getAccessibleContext().setAccessibleName(
                             Messages.getString("App.Search")); //$NON-NLS-1$
+                    // TAB não pode morrer dentro do editor: o JTextField
+                    // consome a tecla por padrão; desligar as traversal keys
+                    // dele devolve o TAB ao ciclo do painel (medido: o foco
+                    // ficava preso na caixa de busca e a UI não andava)
+                    ec.setFocusTraversalKeysEnabled(false);
                 }
             }
         });
         queryComboBox.getEditor().getEditorComponent()
                 .getAccessibleContext().setAccessibleName(
                         Messages.getString("App.Search")); //$NON-NLS-1$
+        queryComboBox.getEditor().getEditorComponent()
+                .setFocusTraversalKeysEnabled(false);
         // A11Y: campo de busca principal precisa de nome falavel (o
         // tooltip NAO e' lido por todos os leitores; o accessible name e')
         A11y.name(queryComboBox, Messages.getString("App.SearchLabel")); //$NON-NLS-1$
@@ -1642,12 +1649,98 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
                     java.awt.Component ed = queryComboBox.getEditor().getEditorComponent();
                     ed.getAccessibleContext().setAccessibleName(
                             Messages.getString("App.Search")); //$NON-NLS-1$
+                    // devolver o TAB ao ciclo da janela (o JTextField do
+                    // editor consome a tecla por padrão; sem isto a policy
+                    // nunca é consultada — é o TAB preso na caixa de busca)
+                    ed.setFocusTraversalKeysEnabled(false);
+
+                    // ORDEM DE TAB EXPLÍCITA (A11Y): a barra de busca e os
+                    // controles globais primeiro; o conteúdo dos docks é
+                    // alcançado com TAB a partir daqui, na ordem da UI.
+                    java.util.List<java.awt.Component> ordem = new java.util.ArrayList<>();
+                    ordem.add(queryComboBox);
+                    if (searchButton != null) ordem.add(searchButton);
+                    if (optionsButton != null) ordem.add(optionsButton);
+                    if (updateCaseData != null) ordem.add(updateCaseData);
+                    if (exportToZip != null) ordem.add(exportToZip);
+                    if (helpButton != null) ordem.add(helpButton);
+                    if (resultsTable != null) ordem.add(resultsTable);
+                    if (gallery != null) ordem.add(gallery);
+                    if (tree != null) ordem.add(tree);
+                    this.setFocusTraversalPolicy(new A11yTraversalPolicy(ordem));
+                    this.setFocusTraversalPolicyProvider(true);
+
                     queryComboBox.requestFocusInWindow();
                 }
             } catch (Exception ex) {
                 // nunca quebrar a UI por causa da fala/foco
             }
         });
+    }
+
+    // A11Y: ordem de TAB EXPLÍCITA — o editor do combo editável consome o
+    // TAB (JTextField consome por padrão e o Metal troca o editor debaixo do
+    // listener; medido: o foco ficava preso na caixa de busca). Uma policy
+    // explícita manda no ciclo da janela inteira, sem depender do editor.
+    private class A11yTraversalPolicy extends java.awt.FocusTraversalPolicy {
+        private final java.util.List<java.awt.Component> ordem;
+        A11yTraversalPolicy(java.util.List<java.awt.Component> ordem) {
+            this.ordem = ordem;
+        }
+
+        private java.awt.Component vizinho(java.awt.Component atual, int dir) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            if (visiveis.isEmpty()) {
+                return ordem.get(0);
+            }
+            int i = visiveis.indexOf(atual);
+            if (i < 0) {
+                return visiveis.get(0);
+            }
+            return visiveis.get(Math.floorMod(i + dir, visiveis.size()));
+        }
+
+        @Override
+        public java.awt.Component getComponentAfter(java.awt.Container root, java.awt.Component c) {
+            return vizinho(c, 1);
+        }
+
+        @Override
+        public java.awt.Component getComponentBefore(java.awt.Container root, java.awt.Component c) {
+            return vizinho(c, -1);
+        }
+
+        @Override
+        public java.awt.Component getFirstComponent(java.awt.Container root) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            return visiveis.isEmpty() ? ordem.get(0) : visiveis.get(0);
+        }
+
+        @Override
+        public java.awt.Component getLastComponent(java.awt.Container root) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            return visiveis.isEmpty() ? ordem.get(0) : visiveis.get(visiveis.size() - 1);
+        }
+
+        @Override
+        public java.awt.Component getDefaultComponent(java.awt.Container root) {
+            return getFirstComponent(root);
+        }
     }
 
     public IMultiSearchResult getResults() {
