@@ -529,6 +529,55 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox = new JComboBox<String>();
         queryComboBox.setMinimumSize(new Dimension());
         queryComboBox.setToolTipText(SEARCH_TOOL_TIP);
+        // A11Y (TAB PRESO): o editor padrão do Metal cria um JTextField que
+        // CONSOME a tecla TAB (traversal keys ativas) e o Metal troca o
+        // editor depois de qualquer configuração nossa (medido: foco ficava
+        // preso na caixa de busca). Editor PRÓPRIO: o campo é criado aqui,
+        // sem traversal keys — o TAB vai sempre para o ciclo da janela e a
+        // FocusTraversalPolicy explícita anda a UI inteira.
+        queryComboBox.setEditor(new ComboBoxEditor() {
+            private final javax.swing.JTextField campo = new javax.swing.JTextField();
+            {
+                campo.setFocusTraversalKeysEnabled(false);
+                campo.getAccessibleContext().setAccessibleName(
+                        Messages.getString("App.Search")); //$NON-NLS-1$
+                // Enter no campo dispara a busca (o editor padrão fazia isso
+                // via action do combo; manter o comportamento)
+                campo.addActionListener(evt -> queryComboBox.actionPerformed(
+                        new java.awt.event.ActionEvent(this, 0, "comboBoxChanged")));
+            }
+
+            @Override
+            public java.awt.Component getEditorComponent() {
+                return campo;
+            }
+
+            @Override
+            public void setItem(Object item) {
+                campo.setText(item == null ? "" : item.toString());
+            }
+
+            @Override
+            public Object getItem() {
+                return campo.getText();
+            }
+
+            @Override
+            public void selectAll() {
+                campo.selectAll();
+                campo.requestFocusInWindow();
+            }
+
+            @Override
+            public void addActionListener(java.awt.event.ActionListener l) {
+                campo.addActionListener(l);
+            }
+
+            @Override
+            public void removeActionListener(java.awt.event.ActionListener l) {
+                campo.removeActionListener(l);
+            }
+        });
         queryComboBox.setEditable(true);
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
@@ -536,26 +585,8 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         // AccessibleName — o leitor de tela anuncia campo vazio genérico.
         // O Metal cria/troca o editor quando o L&F instala o UI, então o
         // nome é (re)aplicado SEMPRE que o editor mudar (à prova de ordem).
-        queryComboBox.addPropertyChangeListener("editor", evt -> {
-            Object novo = evt.getNewValue();
-            if (novo instanceof ComboBoxEditor) {
-                java.awt.Component ec = ((ComboBoxEditor) novo).getEditorComponent();
-                if (ec != null) {
-                    ec.getAccessibleContext().setAccessibleName(
-                            Messages.getString("App.Search")); //$NON-NLS-1$
-                    // TAB não pode morrer dentro do editor: o JTextField
-                    // consome a tecla por padrão; desligar as traversal keys
-                    // dele devolve o TAB ao ciclo do painel (medido: o foco
-                    // ficava preso na caixa de busca e a UI não andava)
-                    ec.setFocusTraversalKeysEnabled(false);
-                }
-            }
-        });
-        queryComboBox.getEditor().getEditorComponent()
-                .getAccessibleContext().setAccessibleName(
-                        Messages.getString("App.Search")); //$NON-NLS-1$
-        queryComboBox.getEditor().getEditorComponent()
-                .setFocusTraversalKeysEnabled(false);
+        // (o editor é o nosso — nome e traversal keys já estão certos; não
+        // há mais listener "editor" porque o Metal não troca mais o editor)
         // A11Y: campo de busca principal precisa de nome falavel (o
         // tooltip NAO e' lido por todos os leitores; o accessible name e')
         A11y.name(queryComboBox, Messages.getString("App.SearchLabel")); //$NON-NLS-1$
@@ -1645,15 +1676,6 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         java.awt.EventQueue.invokeLater(() -> {
             try {
                 if (queryComboBox != null && queryComboBox.isDisplayable()) {
-                    // nomear o editor DEPOIS do Metal criar o JTextField real
-                    java.awt.Component ed = queryComboBox.getEditor().getEditorComponent();
-                    ed.getAccessibleContext().setAccessibleName(
-                            Messages.getString("App.Search")); //$NON-NLS-1$
-                    // devolver o TAB ao ciclo da janela (o JTextField do
-                    // editor consome a tecla por padrão; sem isto a policy
-                    // nunca é consultada — é o TAB preso na caixa de busca)
-                    ed.setFocusTraversalKeysEnabled(false);
-
                     // ORDEM DE TAB EXPLÍCITA (A11Y): a barra de busca e os
                     // controles globais primeiro; o conteúdo dos docks é
                     // alcançado com TAB a partir daqui, na ordem da UI.
